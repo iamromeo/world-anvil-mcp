@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { guidance } from "./authoring.ts";
 import { z } from "zod";
-import { Api, id, UserError } from "./api.ts";
+import { Api, id, UserError, type ArticleAction } from "./api.ts";
 
 export function makeServer(api: Api) {
   const server = new McpServer(
@@ -27,7 +27,9 @@ export function makeServer(api: Api) {
         inputSchema: schema,
         annotations: {
           readOnlyHint: !write,
-          destructiveHint: name.startsWith("update_"),
+          destructiveHint:
+            name.startsWith("update_") ||
+            api.config.actions.some((action) => action === name),
           openWorldHint: true,
         },
       },
@@ -203,6 +205,146 @@ export function makeServer(api: Api) {
     (a) => api.relationships(a.world, a.character),
   );
   if (api.config.write) {
+    const enabled = (action: ArticleAction) =>
+      api.config.actions.includes(action);
+    const target = { world: id, article: id };
+    const confirm = async (message: string) => {
+      if (!server.server.getClientCapabilities()?.elicitation)
+        throw new UserError(
+          "This client does not support interactive confirmation. No changes were sent.",
+        );
+      const result = await server.server.elicitInput(
+        {
+          mode: "form",
+          message,
+          requestedSchema: {
+            type: "object",
+            properties: {
+              approve: {
+                type: "boolean",
+                title: "Approve this World Anvil change",
+                default: false,
+              },
+            },
+            required: ["approve"],
+          },
+        },
+        { timeout: 240000 },
+      );
+      return result.action === "accept" && result.content?.approve === true;
+    };
+    if (enabled("update_article"))
+      add(
+        "update_article",
+        "Edit title, content, category or template fields of a published article or draft after interactive confirmation. Only supplied fields are replaced.",
+        {
+          ...target,
+          title: title.optional(),
+          content: content.optional(),
+          fields,
+          category: id.nullable().optional(),
+        },
+        async (a) => {
+          const changes: Record<string, unknown> = {};
+          const texts: string[] = [];
+          if (a.fields && Object.keys(a.fields).length) {
+            const row = await api.article(a.world, a.article);
+            const limits = await api.template(row.templateType);
+            for (const [field, value] of Object.entries(a.fields)) {
+              if (
+                !Object.hasOwn(limits, field) ||
+                !value.trim() ||
+                [...value].length > limits[field]
+              )
+                throw new UserError("Invalid template field.");
+              changes[field] = value;
+              texts.push(value);
+            }
+          }
+          if (a.title !== undefined) changes.title = a.title;
+          if (a.content !== undefined) {
+            changes.content = a.content;
+            texts.push(a.content);
+          }
+          if (a.category !== undefined) changes.category = a.category;
+          if (!Object.keys(changes).length)
+            throw new UserError("Supply at least one change.");
+          await api.validateText(a.world, texts);
+          return api.articleAction(
+            "update_article",
+            a.world,
+            a.article,
+            changes,
+            confirm,
+          );
+        },
+        true,
+      );
+    for (const action of [
+      "publish_article",
+      "unpublish_article",
+      "delete_article",
+    ] as const) {
+      if (enabled(action))
+        add(
+          action,
+          {
+            publish_article:
+              "Publish one draft without changing privacy. Requires interactive confirmation.",
+            unpublish_article:
+              "Return one published article to draft without changing privacy. Requires interactive confirmation.",
+            delete_article:
+              "Archive one article in the recycle bin after interactive confirmation. Never permanently deletes.",
+          }[action],
+          target,
+          (a) => api.articleAction(action, a.world, a.article, {}, confirm),
+          true,
+        );
+    }
+    if (enabled("set_article_privacy"))
+      add(
+        "set_article_privacy",
+        "Set article visibility without changing draft status. Requires interactive confirmation.",
+        { ...target, state: z.enum(["private", "public"]) },
+        (a) =>
+          api.articleAction(
+            "set_article_privacy",
+            a.world,
+            a.article,
+            { state: a.state },
+            confirm,
+          ),
+        true,
+      );
+    if (enabled("set_article_permissions")) {
+      add(
+        "list_subscriber_groups",
+        "List this world's subscriber group IDs, titles and assignments for one article. No subscriber details.",
+        target,
+        (a) => api.subscriberGroups(a.world, a.article),
+      );
+      add(
+        "set_article_permissions",
+        "Replace all group assignments for a private article after interactive confirmation. List groups first and include all groups to retain. An empty array removes all assignments.",
+        {
+          ...target,
+          groups: z
+            .array(id)
+            .max(200)
+            .refine((ids) => new Set(ids).size === ids.length),
+        },
+        (a) =>
+          api.articleAction(
+            "set_article_permissions",
+            a.world,
+            a.article,
+            { groups: a.groups },
+            confirm,
+          ),
+        true,
+      );
+    }
+
     const section = z.string().min(1).max(15000).optional();
     const sections = z.strictObject({
       content: section,

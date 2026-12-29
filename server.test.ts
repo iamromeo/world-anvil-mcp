@@ -351,3 +351,90 @@ test("both approved application key and user token are required", () => {
     false,
   );
 });
+
+test("article actions require independent opt-in and interactive approval", async () => {
+  const { ElicitRequestSchema } =
+    await import("@modelcontextprotocol/sdk/types.js");
+  const { actions } = await import("./api.ts");
+  const calls: string[] = [];
+  let approve = false;
+  const api = new Api(
+    { ...conf, world, write: true, actions: [...actions] },
+    async (url, init) => {
+      assert.ok(String(url).endsWith("/article/mcp-action"));
+      const body = JSON.parse(String(init?.body));
+      calls.push(init!.method + " " + body.action);
+      if (body.action === "list_subscriber_groups")
+        return Response.json({ state: "private", groups: [] });
+      const snapshot = {
+        id: article,
+        title: "Silver Keep",
+        state: "private",
+        isDraft: true,
+        groups: [],
+      };
+      if (init?.method === "POST")
+        return Response.json({
+          article: snapshot,
+          groupNames: [],
+          world: "Mock realm",
+          confirmation: "a".repeat(48),
+        });
+      assert.equal(body.confirmation, "a".repeat(48));
+      return Response.json({ ...snapshot, action: body.action });
+    },
+  );
+  const client = new Client(
+    { name: "test", version: "1" },
+    { capabilities: { elicitation: { form: {} } } },
+  );
+  client.setRequestHandler(ElicitRequestSchema, async (req) => {
+    assert.match(req.params.message, /Silver Keep/);
+    return approve
+      ? { action: "accept" as const, content: { approve: true } }
+      : { action: "decline" as const };
+  });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await makeServer(api).connect(a);
+  await client.connect(b);
+  try {
+    const invoke = (name: string, extra = {}) =>
+      client.callTool({ name, arguments: { world, article, ...extra } });
+    assert.ok((await invoke("delete_article")).isError);
+    assert.deepEqual(calls, ["POST delete_article"]);
+    assert.ok((await invoke("publish_article", { state: "public" })).isError);
+    assert.ok((await invoke("update_article", { isDraft: false })).isError);
+    assert.ok((await invoke("delete_article", { world: article })).isError);
+    assert.equal(calls.length, 1);
+    approve = true;
+    for (const action of actions) {
+      const extra =
+        action === "update_article"
+          ? { title: "New title" }
+          : action === "set_article_privacy"
+            ? { state: "private" }
+            : action === "set_article_permissions"
+              ? { groups: [] }
+              : {};
+      const result = await invoke(action, extra);
+      assert.ok(!result.isError, action);
+      assert.deepEqual(calls.slice(-2), ["POST " + action, "PATCH " + action]);
+    }
+    assert.ok(!(await invoke("list_subscriber_groups")).isError);
+  } finally {
+    await client.close();
+  }
+  const limited = await connect(
+    new Api({ ...conf, world, write: true, actions: ["publish_article"] }),
+  );
+  try {
+    const names = (await limited.listTools()).tools.map((t) => t.name);
+    assert.deepEqual(
+      actions.filter((x) => names.includes(x)),
+      ["publish_article"],
+    );
+    assert.ok(!names.includes("list_subscriber_groups"));
+  } finally {
+    await limited.close();
+  }
+});

@@ -8,11 +8,21 @@ const token = z
   .string()
   .trim()
   .regex(/^[!-~]{1,512}$/);
+export const actions = [
+  "update_article",
+  "publish_article",
+  "unpublish_article",
+  "set_article_privacy",
+  "set_article_permissions",
+  "delete_article",
+] as const;
+export type ArticleAction = (typeof actions)[number];
 export const settings = z.object({
   token,
   applicationKey: token,
   world: z.union([id, z.literal("")]).default(""),
   write: z.boolean().default(false),
+  actions: z.array(z.enum(actions)).default([]),
 });
 export type Settings = z.infer<typeof settings>;
 export { UserError } from "./authoring.ts";
@@ -73,6 +83,24 @@ export class Api {
             ? "Wait " + wait + " seconds before retrying."
             : "Try again later."),
       );
+    }
+    if (path === "article/mcp-action" && !res.ok) {
+      if (res.status === 404)
+        throw new UserError(
+          "This World Anvil server does not have the article action endpoint yet.",
+        );
+      if (res.status === 409)
+        throw new UserError(
+          "Article state changed or confirmation expired. Read the article again.",
+        );
+      if (res.status === 401 || res.status === 403)
+        throw new UserError(
+          "Check your MCP application grant, token and world ownership.",
+        );
+      if (res.status === 422)
+        throw new UserError(
+          "Invalid article changes. Group assignment requires a private article and valid group IDs.",
+        );
     }
     if (res.status === 409)
       throw new UserError(
@@ -336,6 +364,114 @@ export class Api {
         state: "private",
       }),
     );
+  }
+  async subscriberGroups(world: string, article: string) {
+    this.check(world);
+    if (
+      !this.config.write ||
+      !this.config.actions.includes("set_article_permissions")
+    )
+      throw new UserError("Group management disabled.");
+    return z
+      .object({
+        state: z.string(),
+        groups: z.array(
+          z.object({ id, title: z.string(), assigned: z.boolean() }),
+        ),
+      })
+      .parse(
+        await this.call("article/mcp-action", "POST", undefined, {
+          world,
+          article,
+          action: "list_subscriber_groups",
+          changes: {},
+        }),
+      );
+  }
+
+  async articleAction(
+    action: ArticleAction,
+    world: string,
+    article: string,
+    changes: Data,
+    confirm: (message: string) => Promise<boolean>,
+  ) {
+    this.check(world);
+    if (!this.config.write || !this.config.actions.includes(action))
+      throw new UserError("This action is disabled.");
+    const body = { world, article, action, changes };
+    const preview = z
+      .object({
+        world: z.string(),
+        article: z.object({
+          id,
+          title: z.string(),
+          isDraft: z.boolean(),
+          state: z.string(),
+          groups: z.array(id),
+        }),
+        groupNames: z.array(z.string()),
+        confirmation: z.string().regex(/^[0-9a-f]{48}$/),
+      })
+      .parse(await this.call("article/mcp-action", "POST", undefined, body));
+    if (preview.article.id !== article)
+      throw new UserError("Article mismatch.");
+    const snapshot = preview.article;
+    const show = (value: string) =>
+      JSON.stringify(
+        value
+          .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, " ")
+          .slice(0, 200),
+      );
+    const details = {
+      update_article:
+        "Replace fields: " +
+        Object.keys(changes).join(", ") +
+        (typeof changes.title === "string"
+          ? " · New title " + show(changes.title)
+          : "") +
+        (Object.hasOwn(changes, "category")
+          ? " · Category " + (changes.category ?? "none")
+          : ""),
+      publish_article: "Publish this draft with its current visibility.",
+      unpublish_article: "Return this article to draft.",
+      set_article_privacy: "Change visibility to " + changes.state + ".",
+      set_article_permissions:
+        "Replace all " +
+        snapshot.groups.length +
+        " current group assignments with " +
+        (preview.groupNames.map(show).join(", ") || "no groups") +
+        ".",
+      delete_article: "Move this article to the recycle bin.",
+    }[action];
+    const message = [
+      details,
+      "World " + show(preview.world) + " (" + world + ")",
+      "Article " + show(snapshot.title) + " (" + article + ")",
+      (snapshot.isDraft ? "Draft" : "Published") + " · " + snapshot.state,
+    ].join("\n");
+    if (!(await confirm(message)))
+      throw new UserError("Cancelled. No changes were sent.");
+    const saved = z
+      .object({
+        id,
+        title: z.string(),
+        action: z.literal(action),
+        state: z.string(),
+        isDraft: z.boolean(),
+        groups: z.array(id).nullish(),
+      })
+      .parse(
+        await this.call("article/mcp-action", "PATCH", undefined, {
+          ...body,
+          confirmation: preview.confirmation,
+        }),
+      );
+    if (saved.id !== article)
+      throw new UserError(
+        "Unexpected response. Check World Anvil before retrying.",
+      );
+    return saved;
   }
   async save(
     world: string,

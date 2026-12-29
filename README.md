@@ -83,7 +83,7 @@ Once you’ve reviewed the plan, try this follow-up.
 
 > Create the approved records. Link the two drafts to each other, validate the BBCode, then read both back. Give me their URLs and verify that both are private and unpublished.
 
-You can also create unshared custom templates and manage relationships between editable character drafts. This preview cannot edit published articles, publish, delete or change permissions on existing articles.
+You can also create unshared custom templates and manage relationships between editable character drafts.
 
 To return to read-only mode, repeat setup without `--write` and restart the app. Keep `--world=YOUR-WORLD-UUID` to stay in one world. Omitting it allows access to all worlds available to the token.
 
@@ -127,3 +127,20 @@ To disconnect, quit the app and [revoke its token](https://www.worldanvil.com/ap
 | Codex | `[mcp_servers.world-anvil]` and its settings | `~/.codex/config.toml` or `config.toml` under `CODEX_HOME` |
 | Claude Desktop on macOS | `world-anvil` under `mcpServers` | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Claude Desktop on Windows | `world-anvil` under `mcpServers` | `%APPDATA%\Claude\claude_desktop_config.json` |
+
+### Optional article permissions
+
+For worlds you own, create a **dedicated** user token at [World Anvil API keys](https://www.worldanvil.com/api/auth/key). Open **MCP article permissions**, select your application, tick the actions you want and save. This binds the token to that application’s MCP calls. Other integrations using the token will lose access. If the controls are missing, the server needs the article actions update.
+
+Enable the same actions locally. For example, to edit and publish, run `npm run setup -- codex --write --allow=update_article,publish_article`. Replace `codex` with `claude` for Claude Desktop. Add `--world=YOUR-WORLD-UUID` to restrict the connection to one world. Restart your client. Every new action requires a separate interactive approval. Clients without MCP form support cannot confirm these changes.
+
+| Permission | What it allows |
+| --- | --- |
+| `update_article` | Rename a draft or published article, replace specified fields or change category |
+| `publish_article` | Publish with current visibility |
+| `unpublish_article` | Return to draft |
+| `set_article_privacy` | Switch between public and private without changing publication status |
+| `set_article_permissions` | Use `list_subscriber_groups` and replace group assignments on a private article. Include every group to keep. An empty list clears assignments. |
+| `delete_article` | Move an article to the recycle bin. No permanent deletion or automatic undo. |
+
+To revoke an action, uncheck it on World Anvil and save. Keep the application selected to retain the MCP restriction. Repeat setup with a shorter list to hide those tools locally. The standard `--write` option alone enables none of these additional tools.

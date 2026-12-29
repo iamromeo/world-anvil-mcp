@@ -55,7 +55,11 @@ async function main() {
     !["setup", "serve"].includes(action) ||
     !["codex", "claude"].includes(client) ||
     options.some(
-      (x) => x !== "--write" && x !== "--forget" && !x.startsWith("--world="),
+      (x) =>
+        x !== "--write" &&
+        x !== "--forget" &&
+        !x.startsWith("--world=") &&
+        !x.startsWith("--allow="),
     )
   )
     throw new UserError(
@@ -105,6 +109,9 @@ async function main() {
     token: await prompt("World Anvil user API token"),
     world,
     write: options.includes("--write"),
+    actions: options
+      .filter((x) => x.startsWith("--allow="))
+      .flatMap((x) => x.slice(8).split(",")),
   });
   if (!parsed.success)
     throw new UserError(
