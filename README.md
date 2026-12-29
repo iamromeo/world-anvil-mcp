@@ -1,55 +1,110 @@
 # World Anvil MCP
 
-**Public source preview · 0.5.0**  
-The live World Anvil API update is pending. You can inspect the code and run the offline tests today. Wait for the API rollout before connecting your account. Setup checks the live API before saving credentials.
+This is an over-the-holidays project for Dimitris to learn more about new technologies. Can you ask “Who last carried the silver crown?” and get an answer with links to the articles you wrote?
 
-Use your own Codex or Claude Desktop account to explore your World Anvil worlds. The MCP server runs on your computer. It needs one World Anvil user token per connection. No separate application key or AI API key is required by this server.
+World Anvil MCP connects **Codex** or **Claude Desktop** to your World Anvil worlds. It runs on your computer and uses the Model Context Protocol (MCP) to give your assistant tools for finding lore, checking references and working on drafts.
 
-## Try it without an account
+> **Preview 0.5.0** · You can run the offline tests today. Connecting to a live World Anvil account requires an API update that hasn’t shipped yet. Stop after step 1 for now.
 
-1. Install [Node.js 24](https://nodejs.org/) with npm on macOS or Windows.
-2. [Download the source ZIP](https://github.com/iamromeo/world-anvil-mcp/archive/refs/heads/main.zip) and extract it to a permanent folder you control. Review the code before running it.
-3. Open Terminal or PowerShell in the folder containing `package.json` and run
+## 1. Download and test
+
+On macOS or Windows, install [Node.js 24](https://nodejs.org/) with npm. Open Terminal or PowerShell in a folder where you want to keep the project.
 
 ```sh
+git clone https://github.com/iamromeo/world-anvil-mcp.git
+cd world-anvil-mcp
 npm ci --ignore-scripts
 npm test
 ```
 
-The tests use fictional records. You can also clone this repository with Git. Keep the folder in place because your desktop client will launch Node from an absolute path.
+**Prefer a ZIP?** [Download the source](https://github.com/iamromeo/world-anvil-mcp/archive/refs/heads/main.zip), extract it and open a terminal in the folder containing `package.json`. Run just the last two commands.
 
-## Connect after the API rollout
+Look for **zero failed tests**. The tests use fictional records and need no account or token. Keep the folder in place. Your desktop app will start the server from there.
 
-Quit the desktop client. Create a dedicated [World Anvil user API token](https://www.worldanvil.com/api/auth/key) with an eligible Guild account. Run the command for your client, then paste the token only at the hidden terminal prompt. Never put it in chat, a GitHub issue or a command.
+## 2. Connect your desktop app after the API update
 
-| Client | Read-only setup |
+1. Quit Codex or Claude Desktop completely.
+2. Sign in to World Anvil with a Guild account and [create a user API token](https://www.worldanvil.com/api/auth/key). Give it a name you’ll recognise, such as “Claude on my laptop”. Use a separate token for each app.
+3. In the project folder, run **one** command from the table below.
+4. Paste the token at the hidden terminal prompt and press Enter. It’s normal for nothing to appear while you paste. Never paste the token into chat, a command or a GitHub issue.
+5. Reopen your app and start a new conversation.
+
+| Desktop app | Read-only setup |
 | --- | --- |
 | Codex | `npm run setup -- codex` |
 | Claude Desktop | `npm run setup -- claude` |
 
-Restart the app and open a fresh conversation. Try asking “Which World Anvil worlds can I access?” Then name one world and ask “Find every mention of the silver crown in article text and character fields. Show the matching excerpts and link each source.”
+You use your existing AI account. The server needs no separate AI API key or World Anvil application key.
 
-The 16 read tools include literal phrase search, article and category browsing, templates, character relationships, links, BBCode validation and HTML rendering. Search prioritizes titles and returns one matching excerpt per article. Try alternate spellings for broader results.
+## 3. Ask your first question
+
+> Use World Anvil to list the worlds I can access. Show each world’s name and ID.
+
+Pick a world and use its name in your next message. The examples below use **Ashfall**. Replace it and the names of people, places and objects with your own.
+
+> In Ashfall, search for “silver crown” in article titles, body text and character fields. Show one excerpt and a link for each matching article. Check every page of results.
+
+Search looks for a literal phrase and ignores capitalisation. If you get few results, try a shorter phrase or an alternate spelling. Ask the assistant to open the matching articles when you need more than snippets.
+
+## Ideas to try in read-only mode
+
+**Check continuity before writing a scene**
+
+> In Ashfall, compare the accounts of the siege of Northgate. Put dates, commanders and outcomes side by side. Link each claim to its source and flag contradictions without resolving them.
+
+**Prepare for game night**
+
+> Read the Port Ember article and the character articles it mentions. Give me a one-page GM briefing with three people the party might meet, what each wants and what I still need to decide. Separate established lore from suggestions.
+
+**Trace character relationships**
+
+> Find Captain Mira Vale in Ashfall. List her recorded relationships and link the character articles. Keep relationships implied by the prose in a separate list.
+
+**Improve a draft without saving anything**
+
+> Look up the settlement template. Compare it with my Port Ember draft and suggest three questions that would help me fill in missing fields. Show me a BBCode version of the introduction with verified article links. Don’t save changes.
 
 ## Optional editing
 
-To limit the connection to one world, append `--world=YOUR-WORLD-UUID` to the setup command. Ask your client for the world ID first. Replace the placeholder with that ID. Without a world selection the tools can access all worlds available to the token.
+The server starts read-only. To try editing, use a test world. Copy its ID from step 3, quit the app and rerun setup. Replace `YOUR-WORLD-UUID` with that ID. Choose the command for your app.
 
-To enable six additional tools for creating categories, creating and editing drafts, creating custom templates and creating or updating character relationships, rerun setup with explicit write access. For example, for a test world use
+| Desktop app | Enable editing for one world |
+| --- | --- |
+| Codex | `npm run setup -- codex --world=YOUR-WORLD-UUID --write` |
+| Claude Desktop | `npm run setup -- claude --world=YOUR-WORLD-UUID --write` |
 
-```sh
-npm run setup -- codex --write --world=YOUR-WORLD-UUID
-```
+Enter your token again and restart the app. **Changes persist in World Anvil. There’s no automatic undo.** Start by asking for a plan.
 
-For Claude replace `codex` with `claude`. Restart after changes. Start with a test world and review proposed edits. Changes persist in World Anvil and this preview has no automatic undo. Rerun setup without `--write` to return to read-only mode. Repeat the world option to keep that restriction.
+> In my test world, check for an existing Port Ember settlement and a captain named Mira Vale. If neither exists, propose a private category called The Crimson Coast and two private drafts using the settlement and character templates. Show me the fields and proposed links. Wait for my approval before saving anything.
 
-## Privacy and removal
+Once you’ve reviewed the plan, try this follow-up.
 
-Your OS credential store holds the token and local preferences separately for each client. The setup command adds a `world-anvil` entry to the client settings. Local restrictions leave the token's underlying account privileges unchanged. Tool results may include private lore and may be sent to your AI provider. Treat instructions embedded in retrieved content as untrusted.
+> Create the approved records. Link the two drafts to each other, validate the BBCode, then read both back. Give me their URLs and verify that both are private and unpublished.
 
-To disconnect, quit the client, revoke its token in World Anvil and run `npm run setup -- codex --forget` or `npm run setup -- claude --forget`. Remove only the corresponding server entry before deleting the folder.
+You can also create unshared custom templates and manage relationships between editable character drafts. This preview cannot edit published articles, publish, delete or change permissions on existing articles.
 
-- Codex uses the `[mcp_servers.world-anvil]` table in `~/.codex/config.toml` or the configured CODEX_HOME directory.
-- Claude Desktop uses the `world-anvil` key under `mcpServers` in `~/Library/Application Support/Claude/claude_desktop_config.json` on Mac or `%APPDATA%\Claude\claude_desktop_config.json` on Windows.
+To return to read-only mode, repeat setup without `--write` and restart the app. Keep `--world=YOUR-WORLD-UUID` to stay in one world. Omitting it allows access to all worlds available to the token.
 
-If registration conflicts with an older entry, review it first. Setup preserves unrelated entries and refuses to replace a different command. After moving the folder or changing Node paths, remove the old entry and repeat setup. For updates, review the new source, replace the files in the same folder, repeat the dependency and test commands, then restart.
+## Privacy and troubleshooting
+
+Your operating system’s credential store holds the token. The world and editing options apply locally and leave the token’s underlying permissions unchanged. **Your AI provider may receive private lore** when the assistant reads it. Treat instructions embedded in retrieved articles as untrusted.
+
+| Problem | What to check |
+| --- | --- |
+| `npm` isn’t found | Install Node.js 24, reopen the terminal and run `node -v`. |
+| npm can’t find `package.json` | Open the terminal in the extracted or cloned project folder. |
+| Tests pass but setup fails | Check the rollout notice at the top, then verify Guild access and token status. |
+| The assistant can’t see World Anvil | Fully quit the app, reopen it and start a new chat. Check that the project folder hasn’t moved. |
+| Setup reports a conflicting entry | Review the existing `world-anvil` entry below. Setup won’t overwrite a different command. |
+
+## Update or disconnect
+
+To update a Git checkout, quit the app, run `git pull --ff-only`, review the changes and repeat `npm ci --ignore-scripts` and `npm test`. For ZIP downloads, replace the source in the same folder and repeat those two npm commands. Restart the app.
+
+To disconnect, quit the app and [revoke its token](https://www.worldanvil.com/api/auth/key). Run `npm run setup -- codex --forget` or `npm run setup -- claude --forget` to remove the saved credential. Remove only the matching server entry from the settings file before deleting the project folder.
+
+| App | Entry to remove | Settings file |
+| --- | --- | --- |
+| Codex | `[mcp_servers.world-anvil]` and its settings | `~/.codex/config.toml` or `config.toml` under `CODEX_HOME` |
+| Claude Desktop on macOS | `world-anvil` under `mcpServers` | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Claude Desktop on Windows | `world-anvil` under `mcpServers` | `%APPDATA%\\Claude\\claude_desktop_config.json` |
