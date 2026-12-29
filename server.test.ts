@@ -7,7 +7,7 @@ import { Api, settings } from "./api.ts";
 import { configure } from "./config.ts";
 const world = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
 const article = "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
-const conf = settings.parse({ token: "secret" });
+const conf = settings.parse({ token: "secret", applicationKey: "fixture-app" });
 const ref = { id: article, title: "Silver Keep" };
 function mock(write = false) {
   const calls: { path: string; method: string; body: any }[] = [];
@@ -20,7 +20,7 @@ function mock(write = false) {
     assert.equal(new Headers(options?.headers).get("x-auth-token"), "secret");
     assert.equal(options?.redirect, "error");
     const headers = new Headers(options?.headers);
-    assert.equal(headers.has("x-application-key"), false);
+    assert.equal(headers.get("x-application-key"), "fixture-app");
     assert.equal(headers.get("x-world-anvil-client"), "world-anvil-mcp");
     if (path === "identity")
       return Response.json({
@@ -331,4 +331,23 @@ test("lore search sends a scoped literal phrase and validates page size", async 
   } finally {
     await client.close();
   }
+});
+test("rate limits report the server wait without replaying the request", async () => {
+  let calls = 0;
+  const api = new Api(conf, async () => {
+    calls++;
+    return Response.json(
+      { error: "secret" },
+      { status: 429, headers: { "Retry-After": "17" } },
+    );
+  });
+  await assert.rejects(api.identity(), /Wait 17 seconds/);
+  assert.equal(calls, 1);
+});
+test("both approved application key and user token are required", () => {
+  assert.equal(settings.safeParse({ token: "example" }).success, false);
+  assert.equal(
+    settings.safeParse({ applicationKey: "example" }).success,
+    false,
+  );
 });

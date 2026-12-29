@@ -10,6 +10,7 @@ const token = z
   .regex(/^[!-~]{1,512}$/);
 export const settings = z.object({
   token,
+  applicationKey: token,
   world: z.union([id, z.literal("")]).default(""),
   write: z.boolean().default(false),
 });
@@ -55,14 +56,24 @@ export class Api {
       method,
       headers: {
         "Content-Type": "application/json",
-        "User-Agent": "WorldAnvilMCP/0.5.0 (https://www.worldanvil.com)",
+        "User-Agent": "WorldAnvilMCP/0.6.0 (https://www.worldanvil.com)",
         "x-world-anvil-client": "world-anvil-mcp",
         "x-auth-token": this.config.token,
+        "x-application-key": this.config.applicationKey,
       },
       body: body ? JSON.stringify(body) : undefined,
       redirect: "error",
       signal: AbortSignal.timeout(15000),
     });
+    if (res.status === 429) {
+      const wait = res.headers.get("retry-after");
+      throw new UserError(
+        "World Anvil rate limit reached. " +
+          (wait && /^[1-9][0-9]{0,4}$/.test(wait)
+            ? "Wait " + wait + " seconds before retrying."
+            : "Try again later."),
+      );
+    }
     if (res.status === 409)
       throw new UserError(
         "These characters already have a relationship. List existing relationships before editing.",
@@ -70,7 +81,7 @@ export class Api {
     if (!res.ok)
       throw new UserError(
         [401, 403].includes(res.status)
-          ? "Check your World Anvil API token and permissions."
+          ? "Check your World Anvil application key, API token and permissions."
           : "World Anvil returned HTTP " + res.status + ".",
       );
     const data = (await res.json()) as Data;

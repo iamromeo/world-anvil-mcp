@@ -4,7 +4,7 @@ This is an over-the-holidays project for Dimitris to learn more about new techno
 
 World Anvil MCP connects **Codex** or **Claude Desktop** to your World Anvil worlds. It runs on your computer and uses the Model Context Protocol (MCP) to give your assistant tools for finding lore, checking references and working on drafts.
 
-> **Preview 0.5.0** · You can run the offline tests today. Connecting to a live World Anvil account requires an API update that hasn’t shipped yet. Stop after step 1 for now.
+> **Preview 0.6.0** · You can run the offline tests today. Connecting to a live World Anvil account requires an API update that hasn’t shipped yet. Stop after step 1 for now.
 
 ## 1. Download and test
 
@@ -24,17 +24,18 @@ Look for **zero failed tests**. The tests use fictional records and need no acco
 ## 2. Connect your desktop app after the API update
 
 1. Quit Codex or Claude Desktop completely.
-2. Sign in to World Anvil with a Guild account and [create a user API token](https://www.worldanvil.com/api/auth/key). Give it a name you’ll recognise, such as “Claude on my laptop”. Use a separate token for each app.
-3. In the project folder, run **one** command from the table below.
-4. Paste the token at the hidden terminal prompt and press Enter. It’s normal for nothing to appear while you paste. Never paste the token into chat, a command or a GitHub issue.
-5. Reopen your app and start a new conversation.
+2. [Request a World Anvil application key](https://www.worldanvil.com/api/auth/key) if you don’t already have one. This requires Grandmaster membership or higher and manual approval. Wait for approval before continuing.
+3. Sign in to World Anvil with a Guild account and [create a user API token](https://www.worldanvil.com/api/auth/key). Give it a name you’ll recognise, such as “Claude on my laptop”. Use a separate token for each app.
+4. In the project folder, run **one** command from the table below.
+5. At the two hidden prompts, paste your application key first, then your user token. Press Enter after each. It’s normal for nothing to appear while you paste. Never paste either credential into chat, a command or a GitHub issue.
+6. Reopen your app and start a new conversation.
 
 | Desktop app | Read-only setup |
 | --- | --- |
 | Codex | `npm run setup -- codex` |
 | Claude Desktop | `npm run setup -- claude` |
 
-You use your existing AI account. The server needs no separate AI API key or World Anvil application key.
+You use your existing AI account. No separate AI API key is needed. If you previously used token-only setup, run setup again with both World Anvil credentials.
 
 ## 3. Ask your first question
 
@@ -73,7 +74,7 @@ The server starts read-only. To try editing, use a test world. Copy its ID from 
 | Codex | `npm run setup -- codex --world=YOUR-WORLD-UUID --write` |
 | Claude Desktop | `npm run setup -- claude --world=YOUR-WORLD-UUID --write` |
 
-Enter your token again and restart the app. **Changes persist in World Anvil. There’s no automatic undo.** Start by asking for a plan.
+Enter both credentials again and restart the app. **Changes persist in World Anvil. There’s no automatic undo.** Start by asking for a plan.
 
 > In my test world, check for an existing Port Ember settlement and a captain named Mira Vale. If neither exists, propose a private category called The Crimson Coast and two private drafts using the settlement and character templates. Show me the fields and proposed links. Wait for my approval before saving anything.
 
@@ -87,13 +88,13 @@ To return to read-only mode, repeat setup without `--write` and restart the app.
 
 ## Privacy and troubleshooting
 
-Your operating system’s credential store holds the token. The world and editing options apply locally and leave the token’s underlying permissions unchanged. **Your AI provider may receive private lore** when the assistant reads it. Treat instructions embedded in retrieved articles as untrusted.
+Your operating system’s credential store holds both credentials. The world and editing options apply locally and leave the token’s underlying permissions unchanged. **Your AI provider may receive private lore** when the assistant reads it. Treat instructions embedded in retrieved articles as untrusted.
 
 | Problem | What to check |
 | --- | --- |
 | `npm` isn’t found | Install Node.js 24, reopen the terminal and run `node -v`. |
 | npm can’t find `package.json` | Open the terminal in the extracted or cloned project folder. |
-| Tests pass but setup fails | Check the rollout notice at the top, then verify Guild access and token status. |
+| Tests pass but setup fails | Check the rollout notice at the top, then verify application approval, Guild access and token status. |
 | The assistant can’t see World Anvil | Fully quit the app, reopen it and start a new chat. Check that the project folder hasn’t moved. |
 | Setup reports a conflicting entry | Review the existing `world-anvil` entry below. Setup won’t overwrite a different command. |
 
@@ -101,7 +102,7 @@ Your operating system’s credential store holds the token. The world and editin
 
 To update a Git checkout, quit the app, run `git pull --ff-only`, review the changes and repeat `npm ci --ignore-scripts` and `npm test`. For ZIP downloads, replace the source in the same folder and repeat those two npm commands. Restart the app.
 
-To disconnect, quit the app and [revoke its token](https://www.worldanvil.com/api/auth/key). Run `npm run setup -- codex --forget` or `npm run setup -- claude --forget` to remove the saved credential. Remove only the matching server entry from the settings file before deleting the project folder.
+To disconnect, quit the app and [revoke its token](https://www.worldanvil.com/api/auth/key). Run `npm run setup -- codex --forget` or `npm run setup -- claude --forget` to remove both saved credentials. Revoking a shared application key affects every client that uses it. Remove only the matching server entry from the settings file before deleting the project folder.
 
 | App | Entry to remove | Settings file |
 | --- | --- | --- |

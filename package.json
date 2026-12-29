@@ -1,6 +1,6 @@
 {
   "name": "world-anvil-mcp",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Local World Anvil Boromir tools for Claude Desktop and Codex",
   "scripts": {
     "setup": "node desktop.ts setup",

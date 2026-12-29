@@ -29,7 +29,7 @@ function claudeConfig(original: string, command: string, args: string[]) {
   doc.mcpServers["world-anvil"] = { command, args };
   return JSON.stringify(doc, null, 2) + "\n";
 }
-async function prompt() {
+async function prompt(label: string) {
   if (!process.stdin.isTTY)
     throw new UserError("Run setup in an interactive terminal.");
   const terminal = createInterface({
@@ -41,7 +41,7 @@ async function prompt() {
       },
     }),
   });
-  process.stderr.write("World Anvil API token (hidden) > ");
+  process.stderr.write(label + " (hidden) > ");
   try {
     return await terminal.question("");
   } finally {
@@ -67,7 +67,7 @@ async function main() {
   const key = new Entry("com.worldanvil.mcp.source", client);
   if (action === "serve") {
     const saved = key.getPassword();
-    if (!saved) throw new UserError("No stored token. Run setup first.");
+    if (!saved) throw new UserError("No stored credentials. Run setup first.");
     await makeServer(new Api(settings.parse(JSON.parse(saved)))).connect(
       new StdioServerTransport(),
     );
@@ -101,12 +101,15 @@ async function main() {
   if (world === "")
     throw new UserError("Provide a world UUID or omit --world.");
   const parsed = settings.safeParse({
-    token: await prompt(),
+    applicationKey: await prompt("World Anvil application key"),
+    token: await prompt("World Anvil user API token"),
     world,
     write: options.includes("--write"),
   });
   if (!parsed.success)
-    throw new UserError("Check your token and optional world UUID.");
+    throw new UserError(
+      "Check your application key, user token and optional world UUID.",
+    );
   const api = new Api(parsed.data);
   await api.identity();
   if (parsed.data.world) await api.world(parsed.data.world);
